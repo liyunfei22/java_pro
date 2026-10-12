@@ -1,0 +1,48 @@
+spring:
+  application:
+    name: java-admin
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  flyway:
+    # 数据库版本管理:SQL 脚本放在 db/migration,应用启动自动执行未应用的版本
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+server:
+  port: 8080
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    # dev 环境打印 SQL(见 application-dev.yml),prod 关闭
+  global-config:
+    banner: false
+    db-config:
+      id-type: auto
+      # 逻辑删除全局配置:实体 delFlag 字段自动生效
+      logic-delete-field: delFlag
+      logic-delete-value: 1
+      logic-not-delete-value: 0
+
+security:
+  jwt:
+    # 生产环境务必通过环境变量 JWT_SECRET 覆盖(HMAC-SHA256 至少 32 字符)
+    secret: ${JWT_SECRET:java-pro-dev-jwt-secret-key-please-change-in-production}
+    access-expire-seconds: 7200      # accessToken 2 小时
+    refresh-expire-seconds: 604800   # refreshToken 7 天(即会话有效期)
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
