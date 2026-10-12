@@ -15,6 +15,9 @@ public final class RedisKeyConstants {
     /** 用户活跃会话集合:auth:sessions:user:{userId} → Set<uuid>,用于强制下线 */
     public static final String USER_SESSIONS_KEY = "auth:sessions:user:";
 
+    /** 图形验证码:auth:captcha:{uuid} → 验证码文本,一次性消费 */
+    public static final String CAPTCHA_KEY = "auth:captcha:";
+
     /** 字典缓存(通过 Spring Cache 的 cache name 使用) */
     public static final String DICT_CACHE = "dict";
 

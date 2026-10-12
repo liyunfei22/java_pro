@@ -39,7 +39,59 @@ services:
       timeout: 3s
       retries: 30
 
-  # 应用服务:本地开发时可只启动依赖 `docker compose up -d mysql redis`
+  # MinIO 对象存储:S3 兼容,9000 数据端口 / 9001 控制台
+  minio:
+    image: minio/minio:latest
+    container_name: java-pro-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: javapro
+      MINIO_ROOT_PASSWORD: javapro123456
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:9000/minio/health/live" ]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Prometheus:抓取应用 /actuator/prometheus 指标
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: java-pro-prometheus
+    restart: unless-stopped
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    depends_on:
+      app:
+        condition: service_started
+
+  # Grafana:已预置数据源与 JVM 仪表盘,打开 http://localhost:3000 即可查看
+  grafana:
+    image: grafana/grafana:latest
+    container_name: java-pro-grafana
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: grafana123
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    depends_on:
+      prometheus:
+        condition: service_started
+
+  # 应用服务:本地开发时可只启动依赖 `docker compose up -d mysql redis minio`
   app:
     build:
       context: ..
@@ -58,6 +110,10 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       REDIS_PASSWORD: redis123
+      MINIO_ENABLED: "true"
+      MINIO_ENDPOINT: http://minio:9000
+      # 预签名 URL 按浏览器地址签名,容器内外地址不同必须区分
+      MINIO_PRESIGN_ENDPOINT: http://localhost:9000
     ports:
       - "8080:8080"
     depends_on:
@@ -65,7 +121,10 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      minio:
+        condition: service_healthy
 
 volumes:
   mysql-data:
   redis-data:
+  minio-data:

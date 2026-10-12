@@ -38,7 +38,7 @@ import java.io.PrintWriter;
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
-@EnableConfigurationProperties(JwtProperties.class)
+@EnableConfigurationProperties({JwtProperties.class, CaptchaProperties.class})
 @RequiredArgsConstructor
 public class SecurityConfig {
 
@@ -71,10 +71,10 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
-                        // 白名单:登录、刷新令牌、接口文档、健康检查
-                        .requestMatchers("/auth/login", "/auth/refresh").permitAll()
+                        // 白名单:验证码、登录、刷新令牌、接口文档、健康检查与监控指标
+                        .requestMatchers("/auth/captcha", "/auth/login", "/auth/refresh").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                        .requestMatchers("/actuator/health").permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/prometheus").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated())
                 .exceptionHandling(e -> e

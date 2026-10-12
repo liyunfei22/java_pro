@@ -15,20 +15,24 @@
 | 缓存 | Spring Data Redis + Redisson | 7.x / 3.34 |
 | 接口文档 | SpringDoc OpenAPI(Swagger UI) | 2.6 |
 | 参数校验 | Hibernate Validator(分组校验) | Boot 管理 |
+| 对象存储 | MinIO(Java SDK) | 8.5 |
+| 监控 | Actuator + Micrometer + Prometheus + Grafana | Boot 管理 |
+| 测试 | JUnit5 + Mockito + Testcontainers | Boot 管理 |
 | 部署 | Docker + Docker Compose | 多阶段构建 |
 
 ## 项目结构
 
 ```
 java-pro/
-├── docker/                    # Docker 编排:MySQL/Redis/应用镜像
+├── docker/                    # Docker 编排:MySQL/Redis/MinIO/Prometheus/Grafana/应用
 │   ├── docker-compose.yml     # 一键启动全栈(app 可选)
 │   ├── Dockerfile             # 应用多阶段构建镜像
-│   └── mysql/init/            # 容器首次启动建库脚本
+│   ├── prometheus/prometheus.yml       # 抓取应用指标配置
+│   └── grafana/               # 数据源 + JVM 仪表盘预置(开箱即用)
 ├── java-common/               # 零框架依赖:Result/错误码/异常/注解/常量
-├── java-framework/            # 技术组件:Security+JWT/Redis/MyBatis-Plus/Web/AOP
-├── java-module-system/        # 系统管理业务:认证/用户/角色/菜单/部门/字典/日志
-└── java-server/               # 启动模块:主类 + 配置 + Flyway 迁移脚本
+├── java-framework/            # 技术组件:Security+JWT/验证码/Redis/MyBatis-Plus/Web/AOP/MinIO/traceId
+├── java-module-system/        # 系统管理业务:认证/用户/角色/菜单/部门/字典/日志/文件
+└── java-server/               # 启动模块:主类 + 配置 + Flyway 迁移脚本 + 集成测试
 ```
 
 依赖方向单向不回环:`java-server → java-module-system → java-framework → java-common`。
@@ -56,7 +60,27 @@ open http://localhost:8080/swagger-ui.html
 
 ```bash
 cd docker
-docker compose up -d --build   # MySQL + Redis + 应用 全部容器化
+docker compose up -d --build   # MySQL + Redis + MinIO + Prometheus + Grafana + 应用
+```
+
+启动完成后:
+
+| 服务 | 地址 | 说明 |
+|---|---|---|
+| 应用/Swagger | http://localhost:8080/swagger-ui.html | admin/admin123 |
+| MinIO 控制台 | http://localhost:9001 | javapro / javapro123456 |
+| Prometheus | http://localhost:9090 | 已配置抓取应用指标 |
+| Grafana | http://localhost:3000 | 已预置数据源与 JVM 仪表盘(Java-Admin 目录) |
+
+> 国内网络镜像拉取失败时,可从备用源拉取后重打标签,例如:
+> `docker pull docker.1ms.run/grafana/grafana && docker tag docker.1ms.run/grafana/grafana grafana/grafana`
+
+### 运行测试
+
+```bash
+mvn test          # 单元测试(JWT/验证码/用户服务 Mockito)
+# Testcontainers 集成测试在检测不到可用 Docker 时自动跳过(disabledWithoutDocker)
+# 注意:本机若配置了 http_proxy,可能导致 Testcontainers 探测 Docker 失败,可临时 unset 代理变量后重试
 ```
 
 ## 种子账号
@@ -112,22 +136,37 @@ docker compose up -d --build   # MySQL + Redis + 应用 全部容器化
 - 操作日志:`@OperLog` 注解 + AOP,参数脱敏,异步线程池落库
 - MyBatis-Plus 插件:分页 / 防全表更新删除 / 乐观锁 / 逻辑删除
 
+### 5. 阶段二新增能力
+
+| 能力 | 实现 |
+|---|---|
+| 图形验证码 | 纯 AWT 生成(无三方依赖),Redis 存储 2 分钟一次性,`security.captcha.enabled` 可关 |
+| 链路日志 | `TraceIdFilter` 生成/透传 traceId 到 MDC 与响应头,异步线程经 `MdcTaskDecorator` 传递,日志文件按 10MB×7 滚动 |
+| 文件管理 | MinIO 对象存储:上传(白名单+大小校验)→ 元数据落库 → 预签名 URL 限时下载 |
+| 监控 | Micrometer 暴露 `/actuator/prometheus`,自定义登录计数器 `auth_login_total`,Grafana 预置 JVM 仪表盘 |
+| 测试 | JUnit5 单测(JWT/验证码/Mockito)+ Testcontainers 集成测试(真实 MySQL/Redis 跑通登录全链路) |
+
+> MinIO 预签名 URL 说明:S3 V4 签名与 Host 绑定,容器内数据操作与浏览器下载地址不同,
+> 因此区分 `minio.endpoint`(内部)与 `minio.presign-endpoint`(外部)两个地址。
+
 ## 验证过的功能清单
 
 - [x] 登录(BCrypt 密码校验)、错误密码统一提示防账号枚举
+- [x] 图形验证码:错误/缺失/过期均拒绝,一次性消费,`CAPTCHA_ENABLED=false` 可关
 - [x] 双 token 签发与 `/auth/refresh` 续期
 - [x] 登出后旧 token 立即 401;强制下线后对方 token 立即 401
 - [x] demo 只读账号写接口被 403 拦截(HTTP 403 + code 403)
-- [x] 用户/角色/菜单/部门/字典/操作日志全套 CRUD + 分页 + 参数校验
+- [x] 用户/角色/菜单/部门/字典/操作日志/文件全套 CRUD + 分页 + 参数校验
 - [x] RBAC 联动:给用户分配角色、给角色分配菜单,变更后踢下线重登录生效
 - [x] Redisson 防重复提交(interval 秒内同请求拒绝)
 - [x] 字典缓存写入 Redis,写操作后自动失效
-- [x] 操作日志异步落库(含脱敏)
-- [x] Docker Compose 全栈一键部署
+- [x] 操作日志异步落库(含脱敏),异步线程日志携带同一 traceId
+- [x] MinIO:上传 → 元数据 → 预签名 URL 下载内容一致
+- [x] Prometheus 抓取 `/actuator/prometheus` 正常(up=1),`auth_login_total` 指标可查
+- [x] Docker Compose 全栈一键部署(6 个服务)
 
 ## 演进路线
 
-- **阶段二(单体增强)**:文件上传(MinIO)、登录图形验证码、定时任务、Actuator+Prometheus+Grafana 监控、Logback traceId 链路日志、单元测试(Testcontainers)
 - **阶段三(微服务化)**:Spring Cloud Alibaba 拆分为 `java-gateway / java-auth / java-system` 三服务 + `java-api`(Feign 契约);Nacos 注册与配置中心、Gateway 统一鉴权、OpenFeign 服务调用、Sentinel 熔断限流、Seata 分布式事务、RabbitMQ 异步解耦、链路追踪(Zipkin/SkyWalking)
 
 ## 环境变量(生产部署)
@@ -137,5 +176,9 @@ docker compose up -d --build   # MySQL + Redis + 应用 全部容器化
 | MYSQL_HOST / MYSQL_PORT / MYSQL_DB | localhost / 3306 / java_pro | 数据库连接 |
 | MYSQL_USER / MYSQL_PASSWORD | root / root123 | 数据库账号 |
 | REDIS_HOST / REDIS_PORT / REDIS_PASSWORD | localhost / 6379 / redis123 | Redis 连接 |
+| CAPTCHA_ENABLED | true | 登录图形验证码开关 |
+| MINIO_ENABLED | true | 文件服务开关 |
+| MINIO_ENDPOINT / MINIO_PRESIGN_ENDPOINT | http://localhost:9000 / 同左 | MinIO 内部地址 / 预签名签名地址 |
+| MINIO_ACCESS_KEY / MINIO_SECRET_KEY / MINIO_BUCKET | javapro / javapro123456 / javapro | MinIO 凭证与桶 |
 | JWT_SECRET | 内置开发密钥 | 生产必须覆盖,≥32 字符 |
 | SPRING_PROFILES_ACTIVE | dev | prod 关闭 SQL 日志 |

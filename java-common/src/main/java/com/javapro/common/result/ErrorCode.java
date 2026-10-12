@@ -24,6 +24,13 @@ public enum ErrorCode {
     ACCOUNT_PASSWORD_ERROR(500100, "用户名或密码错误"),
     ACCOUNT_DISABLED(500101, "账号已停用,请联系管理员"),
     ACCOUNT_NOT_EXIST(500102, "账号不存在"),
+    CAPTCHA_ERROR(500103, "验证码错误或已过期"),
+
+    /* ---------- 文件相关 5004xx ---------- */
+    FILE_SERVICE_DISABLED(500401, "文件服务未启用"),
+    FILE_TYPE_NOT_ALLOWED(500402, "不支持的文件类型"),
+    FILE_TOO_LARGE(500403, "文件大小超出限制"),
+    FILE_UPLOAD_FAILED(500404, "文件上传失败"),
 
     /* ---------- 数据相关 5002xx ---------- */
     DATA_NOT_FOUND(500201, "数据不存在"),

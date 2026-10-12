@@ -18,4 +18,10 @@ public class LoginBody {
     @Schema(description = "登录密码", example = "admin123")
     @NotBlank(message = "密码不能为空")
     private String password;
+
+    @Schema(description = "验证码 ID(GET /auth/captcha 返回),security.captcha.enabled=true 时必填")
+    private String captchaId;
+
+    @Schema(description = "验证码文本")
+    private String captchaCode;
 }

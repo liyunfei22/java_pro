@@ -8,6 +8,10 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
 
 server:
   port: 8080
@@ -31,6 +35,20 @@ security:
     secret: ${JWT_SECRET:java-pro-dev-jwt-secret-key-please-change-in-production}
     access-expire-seconds: 7200      # accessToken 2 小时
     refresh-expire-seconds: 604800   # refreshToken 7 天(即会话有效期)
+  captcha:
+    enabled: ${CAPTCHA_ENABLED:true}
+    expire-seconds: 120
+
+minio:
+  enabled: ${MINIO_ENABLED:true}
+  # 数据操作地址(容器内部走 docker 网络)
+  endpoint: ${MINIO_ENDPOINT:http://localhost:9000}
+  # 预签名 URL 签名地址(浏览器实际访问的地址),留空则同 endpoint
+  presign-endpoint: ${MINIO_PRESIGN_ENDPOINT:}
+  access-key: ${MINIO_ACCESS_KEY:javapro}
+  secret-key: ${MINIO_SECRET_KEY:javapro123456}
+  bucket: ${MINIO_BUCKET:javapro}
+  url-expire-hours: 1
 
 springdoc:
   api-docs:
@@ -42,7 +60,20 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
   endpoint:
     health:
       show-details: always
+
+logging:
+  # 日志模式带 traceId(%X{traceId:-}),配合 TraceIdFilter 输出链路标识
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %highlight(%-5level) [%thread] [%X{traceId:-}] %logger{40} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [%X{traceId:-}] %logger{40} - %msg%n"
+  file:
+    name: logs/java-admin.log
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 7
+      total-size-cap: 200MB

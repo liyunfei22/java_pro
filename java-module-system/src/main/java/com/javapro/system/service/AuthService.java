@@ -2,6 +2,7 @@ package com.javapro.system.service;
 
 import com.javapro.common.exception.BusinessException;
 import com.javapro.common.result.ErrorCode;
+import com.javapro.framework.security.CaptchaService;
 import com.javapro.framework.security.JwtTokenProvider;
 import com.javapro.framework.security.LoginUser;
 import com.javapro.framework.security.SecurityUtils;
@@ -13,6 +14,7 @@ import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.CredentialsExpiredException;
@@ -27,22 +29,27 @@ import org.springframework.stereotype.Service;
 import java.util.UUID;
 
 /**
- * 认证服务:登录(双 token)、刷新令牌、登出、当前用户信息。
+ * 认证服务:登录(双 token + 验证码)、刷新令牌、登出、当前用户信息。
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthService {
 
+    private static final String LOGIN_METRIC = "auth_login_total";
+
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider jwtTokenProvider;
     private final SessionManager sessionManager;
+    private final CaptchaService captchaService;
+    private final MeterRegistry meterRegistry;
 
     /**
-     * 登录:用户名密码认证 → 签发 accessToken(短期) + refreshToken(长期),
+     * 登录:验证码校验 → 用户名密码认证 → 签发 accessToken(短期) + refreshToken(长期),
      * 并把用户身份与权限写入 Redis 会话
      */
     public LoginResultVO login(LoginBody body) {
+        captchaService.verify(body.getCaptchaId(), body.getCaptchaCode());
         UsernamePasswordAuthenticationToken authenticationToken =
                 new UsernamePasswordAuthenticationToken(body.getUsername(), body.getPassword());
         try {
@@ -52,14 +59,18 @@ public class AuthService {
 
             String sessionId = UUID.randomUUID().toString().replace("-", "");
             sessionManager.create(user, sessionId);
+            meterRegistry.counter(LOGIN_METRIC, "result", "success").increment();
             log.info("用户登录成功: {}, 会话: {}", user.getUsername(), sessionId);
             return buildResult(user.getUserId(), sessionId);
         } catch (DisabledException | LockedException | CredentialsExpiredException e) {
+            meterRegistry.counter(LOGIN_METRIC, "result", "disabled").increment();
             throw new BusinessException(ErrorCode.ACCOUNT_DISABLED, e.getMessage());
         } catch (BadCredentialsException | UsernameNotFoundException e) {
             // 不区分"账号不存在"与"密码错误",避免账号枚举
+            meterRegistry.counter(LOGIN_METRIC, "result", "bad_credentials").increment();
             throw new BusinessException(ErrorCode.ACCOUNT_PASSWORD_ERROR);
         } catch (AuthenticationException e) {
+            meterRegistry.counter(LOGIN_METRIC, "result", "error").increment();
             throw new BusinessException(ErrorCode.UNAUTHORIZED, "认证失败:" + e.getMessage());
         }
     }

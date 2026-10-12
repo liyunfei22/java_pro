@@ -1,6 +1,7 @@
 package com.javapro.system.controller;
 
 import com.javapro.common.result.Result;
+import com.javapro.framework.security.CaptchaService;
 import com.javapro.system.model.dto.LoginBody;
 import com.javapro.system.model.dto.RefreshBody;
 import com.javapro.system.model.vo.LoginResultVO;
@@ -26,8 +27,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final CaptchaService captchaService;
 
-    @Operation(summary = "登录", description = "账号密码登录,返回 accessToken + refreshToken。种子账号:admin/admin123(超管)、demo/123456(只读)")
+    @Operation(summary = "获取图形验证码", description = "返回验证码 ID 与 Base64 图片,2 分钟内一次性有效;关闭 security.captcha.enabled 后登录可跳过")
+    @GetMapping("/captcha")
+    public Result<CaptchaService.CaptchaVO> captcha() {
+        return Result.ok(captchaService.generate());
+    }
+
+    @Operation(summary = "登录", description = "验证码 + 账号密码登录,返回 accessToken + refreshToken。种子账号:admin/admin123(超管)、demo/123456(只读)")
     @PostMapping("/login")
     public Result<LoginResultVO> login(@Valid @RequestBody LoginBody body) {
         return Result.ok(authService.login(body));
