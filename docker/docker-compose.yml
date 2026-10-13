@@ -1,5 +1,14 @@
 name: java-pro
 
+x-service-env: &service-env
+  TZ: Asia/Shanghai
+  SPRING_PROFILES_ACTIVE: prod
+  NACOS_ADDR: nacos:8848
+  SENTINEL_DASHBOARD: sentinel-dashboard:8080
+  ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+  JWT_SECRET: ${JWT_SECRET:-java-pro-dev-jwt-secret-key-please-change-in-production}
+  INNER_TOKEN: ${INNER_TOKEN:-inner-dev-secret-2026}
+
 services:
   mysql:
     image: mysql:8.0
@@ -39,7 +48,7 @@ services:
       timeout: 3s
       retries: 30
 
-  # MinIO 对象存储:S3 兼容,9000 数据端口 / 9001 控制台
+  # MinIO 对象存储:9000 数据端口 / 9001 控制台
   minio:
     image: minio/minio:latest
     container_name: java-pro-minio
@@ -59,7 +68,130 @@ services:
       timeout: 3s
       retries: 30
 
-  # Prometheus:抓取应用 /actuator/prometheus 指标
+  # Nacos 注册中心(单机模式);本机 8848 被占用,宿主机映射为 8858
+  nacos:
+    image: nacos/nacos-server:v2.5.4
+    container_name: java-pro-nacos
+    restart: unless-stopped
+    environment:
+      MODE: standalone
+      NACOS_AUTH_ENABLE: "false"
+      JVM_XMS: 256m
+      JVM_XMX: 256m
+      JVM_XMN: 96m
+    ports:
+      - "8858:8848"
+    volumes:
+      - nacos-logs:/home/nacos/logs
+    healthcheck:
+      test: [ "CMD", "curl", "-sf", "http://localhost:8848/nacos/v1/console/health/readiness" ]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  # Sentinel 控制台(sentinel/sentinel),宿主机 8828
+  sentinel-dashboard:
+    image: bladex/sentinel-dashboard:latest
+    container_name: java-pro-sentinel
+    restart: unless-stopped
+    ports:
+      - "8828:8080"
+
+  # Zipkin 链路追踪(宿主机 9412)
+  zipkin:
+    image: openzipkin/zipkin:latest
+    container_name: java-pro-zipkin
+    restart: unless-stopped
+    environment:
+      QUERY_PORT: 9411
+    ports:
+      - "9412:9411"
+
+  # ================= 微服务三件套 =================
+
+  # API 网关:统一入口(8080)
+  gateway:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        MODULE: java-gateway
+    image: java-pro-gateway:latest
+    container_name: java-pro-gateway
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: redis123
+    ports:
+      - "8080:8080"
+    depends_on:
+      nacos:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # 认证服务:登录/验证码/令牌(9201)
+  auth:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        MODULE: java-auth
+    image: java-pro-auth:latest
+    container_name: java-pro-auth
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: redis123
+      CAPTCHA_ENABLED: "true"
+    ports:
+      - "9201:9201"
+    depends_on:
+      nacos:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # 系统管理服务:业务 + 内部接口 + Flyway(9202)
+  system:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+      args:
+        MODULE: java-system
+    image: java-pro-system:latest
+    container_name: java-pro-system
+    restart: unless-stopped
+    environment:
+      <<: *service-env
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DB: java_pro
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root123
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: redis123
+      MINIO_ENABLED: "true"
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_PRESIGN_ENDPOINT: http://localhost:9000
+    ports:
+      - "9202:9202"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+
+  # Prometheus:抓取三个服务的指标
   prometheus:
     image: prom/prometheus:latest
     container_name: java-pro-prometheus
@@ -69,10 +201,14 @@ services:
     ports:
       - "9090:9090"
     depends_on:
-      app:
+      gateway:
+        condition: service_started
+      auth:
+        condition: service_started
+      system:
         condition: service_started
 
-  # Grafana:已预置数据源与 JVM 仪表盘,打开 http://localhost:3000 即可查看
+  # Grafana:预置数据源与 JVM 仪表盘,http://localhost:3000
   grafana:
     image: grafana/grafana:latest
     container_name: java-pro-grafana
@@ -91,40 +227,8 @@ services:
       prometheus:
         condition: service_started
 
-  # 应用服务:本地开发时可只启动依赖 `docker compose up -d mysql redis minio`
-  app:
-    build:
-      context: ..
-      dockerfile: docker/Dockerfile
-    image: java-pro-app:latest
-    container_name: java-pro-app
-    restart: unless-stopped
-    environment:
-      TZ: Asia/Shanghai
-      SPRING_PROFILES_ACTIVE: prod
-      MYSQL_HOST: mysql
-      MYSQL_PORT: "3306"
-      MYSQL_DB: java_pro
-      MYSQL_USER: root
-      MYSQL_PASSWORD: root123
-      REDIS_HOST: redis
-      REDIS_PORT: "6379"
-      REDIS_PASSWORD: redis123
-      MINIO_ENABLED: "true"
-      MINIO_ENDPOINT: http://minio:9000
-      # 预签名 URL 按浏览器地址签名,容器内外地址不同必须区分
-      MINIO_PRESIGN_ENDPOINT: http://localhost:9000
-    ports:
-      - "8080:8080"
-    depends_on:
-      mysql:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      minio:
-        condition: service_healthy
-
 volumes:
   mysql-data:
   redis-data:
   minio-data:
+  nacos-logs:

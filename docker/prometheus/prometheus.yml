@@ -6,4 +6,8 @@ scrape_configs:
   - job_name: java-admin
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: [ "app:8080" ]
+      # 微服务三节点:网关 / 认证服务 / 系统服务(实例标签区分)
+      - targets:
+          - "gateway:8080"
+          - "auth:9201"
+          - "system:9202"

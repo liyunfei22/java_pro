@@ -21,8 +21,13 @@
     <modules>
         <module>java-common</module>
         <module>java-framework</module>
+        <module>java-api</module>
+        <module>java-module-auth</module>
         <module>java-module-system</module>
         <module>java-server</module>
+        <module>java-gateway</module>
+        <module>java-auth</module>
+        <module>java-system</module>
     </modules>
 
     <properties>
@@ -36,10 +41,29 @@
         <springdoc.version>2.6.0</springdoc.version>
         <minio.version>8.5.11</minio.version>
         <testcontainers.version>1.20.4</testcontainers.version>
+        <!-- Spring Cloud 全家桶版本(与 Boot 3.3.x 配套) -->
+        <spring-cloud.version>2023.0.3</spring-cloud.version>
+        <spring-cloud-alibaba.version>2023.0.3.2</spring-cloud-alibaba.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+            <!-- Spring Cloud + Spring Cloud Alibaba(顺序:先用到的 BOM 放前面) -->
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.alibaba.cloud</groupId>
+                <artifactId>spring-cloud-alibaba-dependencies</artifactId>
+                <version>${spring-cloud-alibaba.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
             <!-- 内部模块 -->
             <dependency>
                 <groupId>com.javapro</groupId>
@@ -49,6 +73,16 @@
             <dependency>
                 <groupId>com.javapro</groupId>
                 <artifactId>java-framework</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.javapro</groupId>
+                <artifactId>java-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.javapro</groupId>
+                <artifactId>java-module-auth</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

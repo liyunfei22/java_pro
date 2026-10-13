@@ -1,5 +1,8 @@
-package com.javapro.system.service;
+package com.javapro.auth.service;
 
+import com.javapro.auth.model.dto.LoginBody;
+import com.javapro.auth.model.vo.LoginResultVO;
+import com.javapro.auth.model.vo.UserInfoVO;
 import com.javapro.common.exception.BusinessException;
 import com.javapro.common.result.ErrorCode;
 import com.javapro.framework.security.CaptchaService;
@@ -7,14 +10,11 @@ import com.javapro.framework.security.JwtTokenProvider;
 import com.javapro.framework.security.LoginUser;
 import com.javapro.framework.security.SecurityUtils;
 import com.javapro.framework.security.SessionManager;
-import com.javapro.system.model.dto.LoginBody;
-import com.javapro.system.model.vo.LoginResultVO;
-import com.javapro.system.model.vo.UserInfoVO;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.CredentialsExpiredException;
@@ -30,6 +30,8 @@ import java.util.UUID;
 
 /**
  * 认证服务:登录(双 token + 验证码)、刷新令牌、登出、当前用户信息。
+ * <p>微服务部署时 UserDetailsService 由 java-auth 服务以 Feign 实现(查系统服务);
+ * 单体部署时由 java-module-system 提供 DB 直查实现 —— 同一份认证逻辑复用。</p>
  */
 @Slf4j
 @Service

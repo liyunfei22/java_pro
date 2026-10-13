@@ -1,0 +1,66 @@
+spring:
+  application:
+    name: java-auth
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  # 认证服务无数据库:framework 引入的 ORM 相关自动配置在此显式排除
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:redis123}
+      database: ${REDIS_DB:0}
+      timeout: 5s
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR:localhost:8848}
+    sentinel:
+      transport:
+        dashboard: ${SENTINEL_DASHBOARD:localhost:8828}
+      eager: true
+
+server:
+  port: 9201
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:java-pro-dev-jwt-secret-key-please-change-in-production}
+    access-expire-seconds: 7200
+    refresh-expire-seconds: 604800
+  captcha:
+    enabled: ${CAPTCHA_ENABLED:true}
+    expire-seconds: 120
+
+# 内部接口共享密钥(与系统服务保持一致)
+inner:
+  token: ${INNER_TOKEN:inner-dev-secret-2026}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_ENDPOINT:http://localhost:9411/api/v2/spans}
+
+logging:
+  level:
+    com.javapro: debug
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %highlight(%-5level) [%thread] [%X{traceId:-}] %logger{40} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [%X{traceId:-}] %logger{40} - %msg%n"
+  file:
+    name: logs/java-auth.log
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 7

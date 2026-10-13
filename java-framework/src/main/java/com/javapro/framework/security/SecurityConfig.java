@@ -73,6 +73,8 @@ public class SecurityConfig {
                         .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
                         // 白名单:验证码、登录、刷新令牌、接口文档、健康检查与监控指标
                         .requestMatchers("/auth/captcha", "/auth/login", "/auth/refresh").permitAll()
+                        // 服务间内部接口:由 InnerTokenFilter 校验共享密钥(网关不路由该路径)
+                        .requestMatchers("/inner/**").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers("/actuator/health", "/actuator/prometheus").permitAll()
                         .requestMatchers("/error").permitAll()

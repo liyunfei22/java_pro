@@ -1,12 +1,12 @@
-package com.javapro.system.controller;
+package com.javapro.auth.controller;
 
+import com.javapro.auth.model.dto.LoginBody;
+import com.javapro.auth.model.dto.RefreshBody;
+import com.javapro.auth.model.vo.LoginResultVO;
+import com.javapro.auth.model.vo.UserInfoVO;
+import com.javapro.auth.service.AuthService;
 import com.javapro.common.result.Result;
 import com.javapro.framework.security.CaptchaService;
-import com.javapro.system.model.dto.LoginBody;
-import com.javapro.system.model.dto.RefreshBody;
-import com.javapro.system.model.vo.LoginResultVO;
-import com.javapro.system.model.vo.UserInfoVO;
-import com.javapro.system.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -18,7 +18,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 认证接口:登录、刷新令牌、登出、当前用户信息
+ * 认证接口:登录、验证码、刷新令牌、登出、当前用户信息。
+ * <p>单体模式:java-server 直接暴露;微服务模式:经网关路由到 java-auth 服务。</p>
  */
 @Tag(name = "认证管理")
 @RestController

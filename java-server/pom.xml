@@ -18,6 +18,10 @@
             <groupId>com.javapro</groupId>
             <artifactId>java-module-system</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.javapro</groupId>
+            <artifactId>java-module-auth</artifactId>
+        </dependency>
 
         <!-- Flyway 数据库版本管理 -->
         <dependency>

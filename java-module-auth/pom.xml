@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.javapro</groupId>
+        <artifactId>java-pro</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>java-module-auth</artifactId>
+    <name>java-module-auth</name>
+    <description>认证业务模块:登录/验证码/刷新/登出。既被单体(java-server)复用,也是 java-auth 服务的业务内核</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.javapro</groupId>
+            <artifactId>java-framework</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

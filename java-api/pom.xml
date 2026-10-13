@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.javapro</groupId>
+        <artifactId>java-pro</artifactId>
+        <version>1.0.0</version>
+    </parent>
+
+    <artifactId>java-api</artifactId>
+    <name>java-api</name>
+    <description>服务间调用契约:Feign 客户端接口 + DTO + 降级工厂(服务的提供方与消费方共同依赖)</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.javapro</groupId>
+            <artifactId>java-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-openfeign</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

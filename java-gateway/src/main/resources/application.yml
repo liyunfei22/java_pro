@@ -1,0 +1,68 @@
+spring:
+  application:
+    name: java-gateway
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:redis123}
+      database: ${REDIS_DB:0}
+      timeout: 5s
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR:localhost:8848}
+    gateway:
+      routes:
+        # 认证服务:验证码/登录/刷新/登出/me
+        - id: auth-route
+          uri: lb://java-auth
+          predicates:
+            - Path=/auth/**
+        # 系统服务:全部业务接口 + 文档
+        - id: system-route
+          uri: lb://java-system
+          predicates:
+            - Path=/system/**,/swagger-ui/**,/swagger-ui.html,/v3/api-docs/**,/webjars/**
+      # 跨域在网关统一处理,下游服务不再处理(避免重复 Access-Control-Allow-Origin 头)
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOriginPatterns: "*"
+            allowedMethods: "*"
+            allowedHeaders: "*"
+            allowCredentials: true
+            maxAge: 3600
+
+server:
+  port: 8080
+
+security:
+  jwt:
+    secret: ${JWT_SECRET:java-pro-dev-jwt-secret-key-please-change-in-production}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  tracing:
+    sampling:
+      probability: 1.0
+  zipkin:
+    tracing:
+      endpoint: ${ZIPKIN_ENDPOINT:http://localhost:9411/api/v2/spans}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+logging:
+  level:
+    com.javapro: debug
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %highlight(%-5level) [%thread] [%X{traceId:-}] %logger{40} - %msg%n"
